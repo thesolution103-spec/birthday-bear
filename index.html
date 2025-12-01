@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Birthday Quest</title>
+    <style>
+        :root {
+            --primary: #ff9a9e;
+            --secondary: #fecfef;
+            --accent: #a18cd1;
+            --text: #5d4037;
+            --bg-gradient-start: #fad0c4;
+            --bg-gradient-end: #ffd1ff;
+            --glass-bg: rgba(255, 255, 255, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.5);
+            --shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+            --btn-shadow: 0 4px 15px rgba(255, 154, 158, 0.4);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Nunito', 'Segoe UI', sans-serif;
+            background: linear-gradient(to top, var(--bg-gradient-start) 0%, var(--bg-gradient-end) 100%);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: background 1s ease;
+        }
+
+        /* Canvas Background */
+        #bg-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+
+        #confetti-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        /* Main App Container */
+        #app-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 1000px;
+            display: flex;
+            flex-direction: column;
+            /* Mobile Default: Column */
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Desktop Layout (>768px) */
+        @media (min-width: 768px) {
+            #app-container {
+                flex-direction: row;
+                /* Side-by-side */
+                justify-content: center;
+                gap: 50px;
+                padding: 0 40px;
+            }
+        }
+
+        /* Bear Section */
+        #bear-wrapper {
+            position: relative;
+            width: 280px;
+            height: 380px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            order: 1;
+            /* Mobile: Top */
+            flex-shrink: 0;
+            transition: transform 0.3s ease;
+        }
+
+        @media (min-width: 768px) {
+            #bear-wrapper {
+                order: 2;
+                /* Desktop: Right */
+                width: 350px;
+                height: 450px;
+            }
+        }
+
+        #teddy-svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            cursor: pointer;
+            filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.1));
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* Speech Bubble - BELOW Bear */
+        #speech-bubble {
+            position: absolute;
+            bottom: -20px;
+            /* Below the bear */
+            left: 50%;
+            transform: translateX(-50%) scale(0.9);
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px 25px;
+            border-radius: 25px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+            font-size: 1.1rem;
+            color: var(--text);
+            text-align: center;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            z-index: 30;
+            max-width: 90vw;
+        }
+
+        #speech-bubble.visible {
+            opacity: 1;
+            transform: translateX(-50%) scale(1);
+        }
+
+        #speech-bubble::after {
+            content: '';
+            position: absolute;
+            top: -10px;
+            /* Point up to bear */
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 0 10px 10px 10px;
+            border-style: solid;
+            border-color: transparent transparent rgba(255, 255, 255, 0.95) transparent;
+        }
+
+
+        /* UI Section (Cards, Buttons) */
+        #ui-layer {
+            position: relative;
+            width: 90%;
+            max-width: 450px;
+            min-height: 200px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            order: 2;
+            /* Mobile: Bottom */
+        }
+
+        @media (min-width: 768px) {
+            #ui-layer {
+                order: 1;
+                /* Desktop: Left */
+                align-items: flex-end;
+                /* Align cards to right side of left column */
+                padding-right: 20px;
+            }
+        }
+
+        /* Cards */
+        .card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 2px solid var(--glass-border);
+            border-radius: 30px;
+            padding: 2rem;
+            width: 100%;
+            box-shadow: var(--shadow);
+            text-align: center;
+            position: absolute;
+            opacity: 0;
+            transform: translateY(20px) scale(0.95);
+            pointer-events: none;
+            transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .card.active {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            pointer-events: all;
+            position: relative;
+        }
+
+        .card.shake {
+            animation: shake 0.5s cubic-bezier(.36, .07, .19, .97) both;
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            background: linear-gradient(to right, #ff9a9e, #a18cd1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 1rem;
+            font-weight: 800;
+        }
+
+        h2 {
+            font-size: 1.4rem;
+            margin-bottom: 1.2rem;
+            color: var(--text);
+        }
+
+        p {
+            margin-bottom: 1.5rem;
+            line-height: 1.5;
+            color: #6b5b7b;
+        }
+
+        /* Buttons */
+        .btn {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            border: none;
+            padding: 14px 30px;
+            border-radius: 50px;
+            color: white;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: var(--btn-shadow);
+            margin: 8px;
+            display: inline-block;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 8px 20px rgba(255, 154, 158, 0.6);
+        }
+
+        .btn:active {
+            transform: translateY(1px) scale(0.98);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.8);
+            color: var(--text);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .btn-secondary:hover {
+            background: white;
+            color: var(--primary);
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 15px 25px;
+            border-radius: 50px;
+            border: 2px solid rgba(255, 255, 255, 0.8);
+            background: rgba(255, 255, 255, 0.6);
+            font-size: 1.1rem;
+            color: var(--text);
+            margin-bottom: 1.5rem;
+            outline: none;
+            text-align: center;
+            transition: all 0.3s;
+        }
+
+        input[type="text"]:focus {
+            background: white;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(255, 154, 158, 0.2);
+        }
+
+        /* Animations */
+        @keyframes shake {
+
+            10%,
+            90% {
+                transform: translate3d(-2px, 0, 0);
+            }
+
+            20%,
+            80% {
+                transform: translate3d(4px, 0, 0);
+            }
+
+            30%,
+            50%,
+            70% {
+                transform: translate3d(-6px, 0, 0);
+            }
+
+            40%,
+            60% {
+                transform: translate3d(6px, 0, 0);
+            }
+        }
+
+        /* Bear Animations */
+        @keyframes float {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-8px);
+            }
+        }
+
+        @keyframes blink {
+
+            0%,
+            96%,
+            100% {
+                transform: scaleY(1);
+            }
+
+            98% {
+                transform: scaleY(0.1);
+            }
+        }
+
+        @keyframes walkIn {
+            0% {
+                transform: translateX(-100vw) rotate(-10deg);
+            }
+
+            100% {
+                transform: translateX(0) rotate(0);
+            }
+        }
+
+        @keyframes bow {
+            0% {
+                transform: rotate(0);
+            }
+
+            50% {
+                transform: rotate(15deg) translateY(10px);
+            }
+
+            100% {
+                transform: rotate(0) translateY(0);
+            }
+        }
+
+        @keyframes wiggle {
+
+            0%,
+            100% {
+                transform: rotate(0);
+            }
+
+            25% {
+                transform: rotate(-5deg);
+            }
+
+            75% {
+                transform: rotate(5deg);
+            }
+        }
+
+        @keyframes jump {
+            0% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-40px) scale(1.05);
+            }
+
+            100% {
+                transform: translateY(0);
+            }
+        }
+
+        .anim-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .anim-blink {
+            animation: blink 4s infinite;
+            transform-origin: center;
+        }
+
+        .anim-walk-in {
+            animation: walkIn 1.2s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        .anim-bow {
+            animation: bow 1s ease forwards;
+        }
+
+        @keyframes clapLeft {
+
+            0%,
+            100% {
+                transform: rotate(20deg);
+            }
+
+            50% {
+                transform: rotate(45deg);
+            }
+        }
+
+        @keyframes clapRight {
+
+            0%,
+            100% {
+                transform: rotate(-20deg);
+            }
+
+            50% {
+                transform: rotate(-45deg);
+            }
+        }
+
+        .anim-clap #arm-left {
+            animation: clapLeft 0.3s infinite;
+            transform-origin: 40px 150px;
+        }
+
+        .anim-clap #arm-right {
+            animation: clapRight 0.3s infinite;
+            transform-origin: 160px 150px;
+        }
+
+        /* Utility */
+        .hidden {
+            display: none !important;
+        }
+
+        /* Mini-game Elements */
+        .star {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            background: gold;
+            clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+            cursor: pointer;
+            z-index: 50;
+            animation: fall linear forwards;
+        }
+
+        @keyframes fall {
+            to {
+                transform: translateY(100vh) rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+    <canvas id="confetti-canvas"></canvas>
+
+    <div id="app-container">
+        <!-- Bear Section -->
+        <div id="bear-wrapper" class="anim-float">
+            <svg viewBox="0 0 200 260" id="teddy-svg">
+                <g id="teddy-whole">
+                    <!-- Legs -->
+                    <g id="teddy-legs">
+                        <ellipse cx="70" cy="220" rx="25" ry="30" fill="#eeba30" id="leg-left" />
+                        <ellipse cx="130" cy="220" rx="25" ry="30" fill="#eeba30" id="leg-right" />
+                        <circle cx="70" cy="235" r="12" fill="#fff0db" />
+                        <circle cx="130" cy="235" r="12" fill="#fff0db" />
+                    </g>
+
+                    <!-- Arms -->
+                    <g id="teddy-arms">
+                        <ellipse cx="40" cy="150" rx="25" ry="40" fill="#eeba30" transform="rotate(20 40 150)"
+                            id="arm-left" />
+                        <ellipse cx="160" cy="150" rx="25" ry="40" fill="#eeba30" transform="rotate(-20 160 150)"
+                            id="arm-right" />
+                    </g>
+
+                    <!-- Body -->
+                    <ellipse cx="100" cy="170" rx="65" ry="75" fill="#eeba30" id="teddy-tummy" />
+                    <ellipse cx="100" cy="170" rx="40" ry="50" fill="#fff0db" opacity="0.6" />
+
+                    <!-- Head Group -->
+                    <g id="teddy-head">
+                        <!-- Ears -->
+                        <circle cx="50" cy="50" r="22" fill="#d4a32b" />
+                        <circle cx="150" cy="50" r="22" fill="#d4a32b" />
+                        <circle cx="50" cy="50" r="14" fill="#fff0db" />
+                        <circle cx="150" cy="50" r="14" fill="#fff0db" />
+
+                        <!-- Face Base -->
+                        <circle cx="100" cy="85" r="60" fill="#eeba30" />
+
+                        <!-- Snout -->
+                        <ellipse cx="100" cy="100" rx="26" ry="20" fill="#fff0db" />
+                        <circle cx="100" cy="92" r="7" fill="#5d4037" />
+
+                        <!-- Eyes -->
+                        <g id="eyes-group" class="anim-blink">
+                            <circle cx="80" cy="75" r="6" fill="#3e2723" id="eye-left" />
+                            <circle cx="120" cy="75" r="6" fill="#3e2723" id="eye-right" />
+                            <circle cx="82" cy="73" r="2" fill="white" opacity="0.8" />
+                            <circle cx="122" cy="73" r="2" fill="white" opacity="0.8" />
+                        </g>
+                        <!-- Mouth -->
+                        <path id="teddy-mouth" d="M 92 108 Q 100 115 108 108" stroke="#3e2723" stroke-width="3"
+                            fill="none" />
+                        <!-- Rose (Hidden) -->
+                        <text id="teddy-rose" x="130" y="150" font-size="40" class="hidden">🌹</text>
+                        <!-- Tear (Hidden) -->
+                        <circle id="teddy-tear" cx="125" cy="85" r="3" fill="#4fc3f7" class="hidden" />
+                    </g>
+                </g>
+            </svg>
+            <div id="speech-bubble"></div>
+        </div>
+
+        <!-- UI Layer -->
+        <div id="ui-layer">
+            <!-- Scene 1: Welcome -->
+            <div class="card" id="scene-welcome">
+                <h1>Hi Sameen! ❤️</h1>
+                <p>Just start it</p>
+                <button class="btn" onclick="game.startWelcome()">Start Adventure</button>
+            </div>
+
+            <!-- Scene 2: Tease -->
+            <div class="card" id="scene-tease">
+                <h2>what would u wanna do with the bear</h2>
+                <div style="display: flex; gap: 10px; justify-content: center;">
+                    <button class="btn" onclick="game.handleTease('slap')">Slap Bear</button>
+                    <button class="btn" onclick="game.handleTease('pet')">Pet Bear</button>
+                    <button class="btn" onclick="game.handleTease('ignore')">Ignore</button>
+                </div>
+                <button class="btn hidden" id="btn-start-quest" onclick="game.startMiniGames()"
+                    style="margin-top: 20px;">Okay, let's play!</button>
+            </div>
+
+            <!-- Scene 3: Mini Games -->
+            <div class="card" id="scene-minigame">
+                <h2 id="mg-title">Mini Game!</h2>
+                <p id="mg-desc">Get ready...</p>
+            </div>
+
+            <!-- Scene 4: New Questions (Teasing) -->
+            <div class="card" id="nq1">
+                <h2>Who is the sillier?</h2>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                    <button class="btn btn-secondary" onclick="game.checkNewQ('nq1', 'Sameen')">Me (Sameen)</button>
+                    <button class="btn btn-secondary" onclick="game.checkNewQ('nq1', 'Sameer')">You (Sameer)</button>
+                    <button class="btn btn-secondary" onclick="game.checkNewQ('nq1', 'Teddy')">Teddy</button>
+                </div>
+            </div>
+
+            <div class="card" id="nq2">
+                <h2>Who do u think is dumber?</h2>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                    <button class="btn btn-secondary" onclick="game.checkNewQ('nq2', 'Sameen')">Me (Sameen)</button>
+                    <button class="btn btn-secondary" onclick="game.checkNewQ('nq2', 'Sameer')">You (Sameer)</button>
+                    <button class="btn btn-secondary" onclick="game.checkNewQ('nq2', 'Teddy')">Teddy</button>
+                </div>
+            </div>
+
+            <div class="card" id="nq3">
+                <h2>Who sleeps more?</h2>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                    <button class="btn btn-secondary" onclick="game.checkNewQ('nq3', 'Sameen')">Me (Sameen)</button>
+                    <button class="btn btn-secondary" onclick="game.checkNewQ('nq3', 'Sameer')">You (Sameer)</button>
+                    <button class="btn btn-secondary" onclick="game.checkNewQ('nq3', 'Teddy')">Teddy</button>
+                </div>
+            </div>
+
+            <div class="card" id="nq6">
+                <h2>Who is the best?</h2>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                    <button class="btn btn-secondary" onclick="game.checkNewQ('nq6', 'Sameen')">Me (Sameen)</button>
+                    <button class="btn btn-secondary" onclick="game.checkNewQ('nq6', 'Sameer')">You (Sameer)</button>
+                    <button class="btn btn-secondary" onclick="game.checkNewQ('nq6', 'Teddy')">Teddy</button>
+                </div>
+            </div>
+
+            <!-- Scene 5: Old Quiz Start (Paint) -->
+            <div class="card" id="q5">
+                <h2>Paint the world!</h2>
+                <p>Pick a color for the background:</p>
+                <input type="text" id="input-q5" placeholder="e.g. pink, #ff0000" autocomplete="off">
+                <button class="btn" onclick="game.checkQ5()">Paint!</button>
+            </div>
+
+            <!-- Q1 (Name) -->
+            <div class="card active" id="q1">
+                <h2>Who are you?</h2>
+                <input type="text" id="input-q1" placeholder="Enter your name..." autocomplete="off">
+                <button class="btn" onclick="game.checkQ1()">Submit</button>
+            </div>
+
+            <!-- Q2 (Cool) -->
+            <div class="card" id="q2">
+                <h2>Who is cool?</h2>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                    <button class="btn btn-secondary" onclick="game.checkQ2('A')">A) Me (Sameer)</button>
+                    <button class="btn btn-secondary" onclick="game.checkQ2('B')">B) You (Sameen)</button>
+                    <button class="btn btn-secondary" onclick="game.checkQ2('C')">C) Both</button>
+                </div>
+            </div>
+
+            <!-- Q3 (Taller) -->
+            <div class="card" id="q3">
+                <h2>Do you think you grew taller on your birthday?</h2>
+                <div style="display: flex; justify-content: center; gap: 10px;">
+                    <button class="btn btn-secondary" onclick="game.checkQ3('Yes')">Yes</button>
+                    <button class="btn btn-secondary" onclick="game.checkQ3('No')">No</button>
+                    <button class="btn btn-secondary" onclick="game.checkQ3('Maybe')">Maybe</button>
+                </div>
+            </div>
+
+            <!-- Q4 (Feathers) -->
+            <div class="card" id="q4">
+                <h2>If thrown from a building, what falls first?</h2>
+                <p>1kg Iron or 1kg Feathers?</p>
+                <div style="display: flex; justify-content: center; gap: 10px;">
+                    <button class="btn btn-secondary" onclick="game.checkQ4('Iron')">Iron</button>
+                    <button class="btn btn-secondary" onclick="game.checkQ4('Feathers')">Feathers</button>
+                    <button class="btn btn-secondary" onclick="game.checkQ4('Same')">Same</button>
+                </div>
+            </div>
+
+            <!-- Scene 6: Final -->
+            <div class="card" id="final1">
+                <h2>Wait...</h2>
+                <p>Sorry, madam I was little bit busyyyyyyy so I couldn't make much actually it was supposed to be a bit
+                    better...</p>
+                <button class="btn" onclick="game.showFinal2()">It's okay...</button>
+            </div>
+
+            <div class="card" id="final2">
+                <h2>Well...</h2>
+                <h1 style="font-size: 2.5rem; margin: 20px 0;">Happy Birthdayyyyy!</h1>
+                <p>🎉🎂🎈</p>
+                <button class="btn" onclick="location.reload()">Play Again</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * AUDIO SYSTEM
+         */
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(freq, type, duration, vol = 0.1) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+        function playPop() { playTone(400 + Math.random() * 200, 'sine', 0.1, 0.05); }
+        function playCorrect() { playTone(600, 'sine', 0.1, 0.1); setTimeout(() => playTone(800, 'sine', 0.2, 0.1), 100); }
+        function playWrong() { playTone(300, 'triangle', 0.1, 0.1); setTimeout(() => playTone(200, 'triangle', 0.3, 0.1), 100); }
+
+        /**
+         * BACKGROUND MUSIC
+         */
+        let musicInterval;
+        function startMusic() {
+            if (musicInterval) return;
+            const melody = [
+                { f: 523.25, d: 200 }, { f: 659.25, d: 200 }, { f: 783.99, d: 200 }, { f: 1046.50, d: 400 },
+                { f: 783.99, d: 200 }, { f: 659.25, d: 200 }, { f: 523.25, d: 400 },
+                { f: 587.33, d: 200 }, { f: 698.46, d: 200 }, { f: 880.00, d: 400 }, { f: 698.46, d: 200 },
+                { f: 587.33, d: 400 }, { f: 523.25, d: 800 }
+            ];
+            let noteIndex = 0;
+
+            function playNextNote() {
+                const note = melody[noteIndex];
+                playTone(note.f, 'sine', note.d / 1000, 0.05);
+                noteIndex = (noteIndex + 1) % melody.length;
+            }
+
+            musicInterval = setInterval(playNextNote, 400); // Base tempo
+        }
+
+        /**
+         * BEAR CONTROLLER
+         */
+        const bear = {
+            el: document.getElementById('bear-wrapper'),
+            svg: document.getElementById('teddy-svg'),
+            bubble: document.getElementById('speech-bubble'),
+            mouth: document.getElementById('teddy-mouth'),
+            eyes: [document.getElementById('eye-left'), document.getElementById('eye-right')],
+            rose: document.getElementById('teddy-rose'),
+            tear: document.getElementById('teddy-tear'),
+
+            setMood(mood) {
+                // Reset
+                this.eyes.forEach(e => e.setAttribute('r', 6));
+                this.mouth.setAttribute('d', 'M 92 108 Q 100 115 108 108'); // Smile
+                this.tear.classList.add('hidden');
+                this.tear.classList.remove('anim-cry');
+
+                if (mood === 'shocked') {
+                    this.eyes.forEach(e => e.setAttribute('r', 8));
+                    this.mouth.setAttribute('d', 'M 95 110 Q 100 100 105 110');
+                } else if (mood === 'sad') {
+                    this.mouth.setAttribute('d', 'M 92 112 Q 100 105 108 112');
+                } else if (mood === 'happy') {
+                    this.mouth.setAttribute('d', 'M 90 105 Q 100 120 110 105');
+                } else if (mood === 'shy') {
+                    this.mouth.setAttribute('d', 'M 95 108 Q 100 110 105 108');
+                } else if (mood === 'crying') {
+                    this.mouth.setAttribute('d', 'M 92 112 Q 100 105 108 112'); // Sad mouth
+                    this.tear.classList.remove('hidden');
+                    this.tear.classList.add('anim-cry');
+                }
+            },
+
+            anim(name) {
+                this.el.classList.remove('anim-float'); // Pause float
+                this.svg.classList.add(`anim-${name}`);
+                setTimeout(() => {
+                    this.svg.classList.remove(`anim-${name}`);
+                    this.el.classList.add('anim-float'); // Resume float
+                }, 1000);
+            },
+
+            speak(text, duration = 3000) {
+                this.bubble.textContent = text;
+                this.bubble.classList.add('visible');
+                playPop();
+                if (this.speechTimer) clearTimeout(this.speechTimer);
+                this.speechTimer = setTimeout(() => {
+                    this.bubble.classList.remove('visible');
+                }, duration);
+            },
+
+            showRose(show) {
+                if (show) this.rose.classList.remove('hidden');
+                else this.rose.classList.add('hidden');
+            },
+
+            startClapping() {
+                this.el.classList.remove('anim-float');
+                this.svg.classList.add('anim-clap');
+            }
+        };
+
+        // Bear Interactions
+        document.getElementById('teddy-head').onclick = () => { bear.setMood('shy'); bear.anim('wiggle'); bear.speak("Hehe!"); };
+        document.getElementById('teddy-tummy').onclick = () => { bear.setMood('happy'); bear.anim('jump'); bear.speak("Tickles!"); };
+        document.getElementById('arm-left').onclick = () => { bear.setMood('happy'); bear.anim('wiggle'); bear.speak("Hi!"); };
+        document.getElementById('arm-right').onclick = () => { bear.setMood('happy'); bear.anim('wiggle'); bear.speak("Hi!"); };
+
+        /**
+         * GAME LOGIC
+         */
+        const game = {
+            currentCard: 'q1',
+
+            showCard(id) {
+                document.getElementById(this.currentCard).classList.remove('active');
+                setTimeout(() => {
+                    document.getElementById(id).classList.add('active');
+                    this.currentCard = id;
+                    playPop();
+                }, 500);
+            },
+
+            startWelcome() {
+                startMusic(); // Start the fun music!
+
+                // Bear walks in
+                bear.el.classList.remove('anim-float');
+                bear.el.classList.add('anim-walk-in');
+
+                // Hide welcome card temporarily
+                document.getElementById('scene-welcome').classList.remove('active');
+
+                setTimeout(() => {
+                    bear.el.classList.add('anim-bow');
+                    setTimeout(() => {
+                        bear.speak("Hello madam.");
+                        bear.el.classList.remove('anim-walk-in');
+                        bear.el.classList.remove('anim-bow');
+                        bear.el.classList.add('anim-float');
+
+                        // Go to Tease Scene
+                        setTimeout(() => {
+                            this.showCard('scene-tease');
+                        }, 2000);
+                    }, 1000);
+                }, 1200);
+            },
+
+            handleTease(action) {
+                const btnStart = document.getElementById('btn-start-quest');
+                if (action === 'slap') {
+                    bear.setMood('sad');
+                    bear.speak(":(((", 2000);
+                    bear.anim('wiggle');
+                } else if (action === 'pet') {
+                    bear.setMood('happy');
+                    bear.showRose(true);
+                    bear.speak("For you!", 2000);
+                    bear.anim('jump');
+                } else if (action === 'ignore') {
+                    bear.setMood('sad');
+                    bear.speak("Hmph!", 2000);
+                }
+                btnStart.classList.remove('hidden');
+            },
+
+            startMiniGames() {
+                bear.showRose(false);
+                this.showCard('scene-minigame');
+                this.playStarGame();
+            },
+
+            // Mini Game 1: Catch Stars
+            playStarGame() {
+                document.getElementById('mg-title').textContent = "Catch 5 Stars!";
+                document.getElementById('mg-desc').textContent = "Tap the falling stars!";
+                let caught = 0;
+                let interval = setInterval(() => {
+                    if (caught >= 5) {
+                        clearInterval(interval);
+                        bear.speak("Good job!");
+                        setTimeout(() => this.playPetGame(), 1500);
+                        return;
+                    }
+                    this.spawnStar(() => {
+                        caught++;
+                        playCorrect();
+                        if (caught === 5) {
+                            // Clear remaining stars
+                            document.querySelectorAll('.star').forEach(s => s.remove());
+                        }
+                    });
+                }, 800);
+            },
+
+            spawnStar(cb) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = Math.random() * 80 + 10 + '%';
+                star.style.animationDuration = Math.random() * 4 + 6 + 's'; // Slower: 6-10s
+                star.onclick = () => {
+                    star.remove();
+                    cb();
+                };
+                document.body.appendChild(star);
+                // Cleanup if missed
+                setTimeout(() => { if (star.parentNode) star.remove(); }, 11000);
+            },
+
+            // Mini Game 2: Pet Challenge
+            playPetGame() {
+                document.getElementById('mg-title').textContent = "Pet Me!";
+                document.getElementById('mg-desc').textContent = "Tap my tummy 3 times quickly!";
+                let pets = 0;
+
+                const handler = (e) => {
+                    e.stopPropagation();
+                    pets++;
+                    bear.anim('jump');
+                    playPop();
+                    if (pets >= 3) {
+                        document.getElementById('teddy-tummy').removeEventListener('click', handler);
+                        bear.speak("Yay!");
+                        setTimeout(() => this.startNewQuestions(), 1500);
+                    }
+                };
+
+                // Override default tummy click for this game
+                document.getElementById('teddy-tummy').addEventListener('click', handler, { once: false });
+            },
+
+            startNewQuestions() {
+                this.showCard('nq1');
+            },
+
+            checkNewQ(id, ans) {
+                const responses = {
+                    'nq1': {
+                        'Sameen': "Oops! Too real 😅",
+                        'Sameer': "Nope, not today ",
+                        'Teddy': "😢"
+                    },
+                    'nq2': {
+                        'Sameen': "HECK YEAHHH 😎",
+                        'Sameer': "Nah nah nah ",
+                        'Teddy': "😢"
+                    },
+                    'nq3': {
+                        'Sameen': "Classic move 😆",
+                        'Sameer': "No way, that’s me! ",
+                        'Teddy': "😢"
+                    },
+                    'nq6': {
+                        'Sameen': "HECK YEAHHH 😎",
+                        'Sameer': "Nah nah nah",
+                        'Teddy': "😢"
+                    }
+                };
+
+                const text = responses[id][ans];
+
+                if (ans === 'Teddy') {
+                    bear.setMood('crying');
+                    bear.speak("Waaaaah!");
+                } else if (ans === 'Sameen') {
+                    bear.setMood('happy');
+                    bear.speak(text);
+                    bear.anim('jump');
+                } else {
+                    bear.setMood('happy');
+                    bear.speak(text);
+                    bear.anim('wiggle');
+                }
+
+                playCorrect();
+
+                // Next Question Logic
+                const nextMap = {
+                    'nq1': 'nq2',
+                    'nq2': 'nq3',
+                    'nq3': 'nq6',
+                    'nq6': 'q2' // Skip q5, go to q2
+                };
+
+                setTimeout(() => {
+                    this.showCard(nextMap[id]);
+                }, 2000);
+            },
+
+            startQuiz() {
+                this.showCard('q5');
+            },
+
+            // --- QUIZ LOGIC (Preserved) ---
+
+            checkQ5() {
+                const val = document.getElementById('input-q5').value.trim();
+                if (val) {
+                    document.body.style.backgroundImage = 'none';
+                    document.body.style.backgroundColor = val;
+                    document.body.style.background = val;
+                    playCorrect();
+                    bear.setMood('happy');
+                    setTimeout(() => this.showCard('scene-welcome'), 1000);
+                } else {
+                    this.shakeCard();
+                }
+            },
+
+            checkQ1() {
+                const val = document.getElementById('input-q1').value.trim();
+                if (val.toLowerCase() === 'sameen') {
+                    playCorrect();
+                    bear.setMood('happy');
+                    this.showCard('q5');
+                } else {
+                    bear.setMood('shocked');
+                    bear.speak("Are you an Imposter?");
+                    this.shakeCard();
+                }
+            },
+
+            checkQ2(ans) {
+                if (ans === 'A') {
+                    playCorrect();
+                    bear.setMood('happy');
+                    bear.speak("Just kidding, it's both!");
+                    setTimeout(() => this.showCard('q3'), 2000);
+                } else {
+                    bear.setMood('sad');
+                    bear.speak("Not at all");
+                    this.shakeCard();
+                }
+            },
+
+            checkQ3(ans) {
+                if (ans === 'Yes') {
+                    bear.setMood('happy');
+                    bear.speak("Hehe");
+                } else if (ans === 'No') {
+                    bear.setMood('sad');
+                    bear.speak("Poor you");
+                } else {
+                    bear.setMood('shocked');
+                    bear.speak("Nah I don't think so");
+                }
+                playCorrect();
+                setTimeout(() => this.showCard('q4'), 1500);
+            },
+
+            checkQ4(ans) {
+                if (ans === 'Iron') {
+                    playCorrect();
+                    bear.setMood('happy');
+                    bear.speak("Correct! (Volume logic)");
+                    setTimeout(() => this.showCard('final1'), 2500);
+                } else {
+                    bear.setMood('happy'); // Laughing
+                    bear.speak("Hehe dumbass, try again");
+                    this.shakeCard();
+                }
+            },
+
+            showFinal2() {
+                this.showCard('final2');
+                startConfetti();
+                bear.setMood('happy');
+                bear.startClapping();
+            },
+
+            shakeCard() {
+                const card = document.getElementById(this.currentCard);
+                card.classList.remove('shake');
+                void card.offsetWidth;
+                card.classList.add('shake');
+                playWrong();
+            }
+        };
+
+        /**
+         * PARTICLES
+         */
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const particles = [];
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 5 + 2;
+                this.speedX = Math.random() * 1 - 0.5;
+                this.speedY = Math.random() * 1 - 0.5;
+                this.color = `rgba(255, 255, 255, ${Math.random() * 0.5})`;
+                this.type = Math.random() > 0.5 ? 'heart' : 'sparkle';
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                if (this.x < 0 || this.x > canvas.width) this.speedX *= -1;
+                if (this.y < 0 || this.y > canvas.height) this.speedY *= -1;
+            }
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                if (this.type === 'heart') {
+                    // Draw Heart
+                    const s = this.size / 30;
+                    ctx.scale(s, s);
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.bezierCurveTo(-5, -5, -10, 0, 0, 10);
+                    ctx.bezierCurveTo(10, 0, 5, -5, 0, 0);
+                    ctx.fill();
+                } else {
+                    // Draw Sparkle (Diamond shape)
+                    const s = this.size / 2;
+                    ctx.beginPath();
+                    ctx.moveTo(0, -s);
+                    ctx.quadraticCurveTo(s / 4, -s / 4, s, 0);
+                    ctx.quadraticCurveTo(s / 4, s / 4, 0, s);
+                    ctx.quadraticCurveTo(-s / 4, s / 4, -s, 0);
+                    ctx.quadraticCurveTo(-s / 4, -s / 4, 0, -s);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+        }
+
+        for (let i = 0; i < 40; i++) particles.push(new Particle());
+
+        function animateBg() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            requestAnimationFrame(animateBg);
+        }
+        animateBg();
+
+        /**
+         * CONFETTI
+         */
+        function startConfetti() {
+            const cCanvas = document.getElementById('confetti-canvas');
+            const cCtx = cCanvas.getContext('2d');
+            cCanvas.width = window.innerWidth;
+            cCanvas.height = window.innerHeight;
+            const pieces = [];
+            const colors = ['#ff9a9e', '#fecfef', '#a18cd1', '#84fab0', '#8fd3f4'];
+
+            for (let i = 0; i < 150; i++) {
+                pieces.push({
+                    x: Math.random() * cCanvas.width,
+                    y: Math.random() * cCanvas.height - cCanvas.height,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    size: Math.random() * 10 + 5,
+                    speedY: Math.random() * 3 + 2,
+                    speedX: Math.random() * 2 - 1,
+                    rotation: Math.random() * 360,
+                    rotationSpeed: Math.random() * 10 - 5
+                });
+            }
+
+            function anim() {
+                cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
+                pieces.forEach(p => {
+                    p.y += p.speedY;
+                    p.x += p.speedX;
+                    p.rotation += p.rotationSpeed;
+                    if (p.y > cCanvas.height) p.y = -10;
+                    cCtx.save();
+                    cCtx.translate(p.x, p.y);
+                    cCtx.rotate(p.rotation * Math.PI / 180);
+                    cCtx.fillStyle = p.color;
+                    cCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+                    cCtx.restore();
+                });
+                requestAnimationFrame(anim);
+            }
+            anim();
+        }
+    </script>
+</body>
+
+</html>
